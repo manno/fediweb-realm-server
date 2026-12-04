@@ -1,0 +1,25 @@
+{
+  "id": "meadow",
+  "name": "Meadow",
+  "username": "meadow",
+  "summary": "A sunny realm with a garden and a ferry gate.",
+  "baseUrl": "http://localhost:4001",
+  "port": 4001,
+  "theme": { "accent": "#3a7d44", "bg": "#f1f7ec" },
+  "peers": ["http://localhost:4002/actor"],
+  "places": [
+    { "id": "garden", "name": "Garden" },
+    { "id": "library", "name": "Library" },
+    { "id": "gate", "name": "Ferry Gate" }
+  ],
+  "portals": [
+    {
+      "id": "ferry-to-harbor",
+      "name": "Ferry to Harbor",
+      "from": "gate",
+      "targetRealm": "http://localhost:4002/actor",
+      "targetPlace": "http://localhost:4002/places/pier",
+      "targetSite": "http://localhost:4002/"
+    }
+  ]
+}

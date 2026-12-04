@@ -1,0 +1,501 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schema.fediweb.invalid/events.schema.json",
+  "title": "Fediweb event types",
+  "description": "Wire formats shared by the realm SDK, the realm server and the realm viewer. Canonical copy: fediweb-realm-sdk/events.schema.json. Vendored copies (fediweb-realm-server/as2, fediweb-realm-viewer/test) are refreshed with `make schema-sync` in fediweb-dev. Validate against a definition, e.g. events.schema.json#/$defs/ClientEvent. Activity shapes are closed so drift shows up in tests; runtime consumers should still ignore unknown fields.",
+  "$defs": {
+    "ClientEvent": {
+      "description": "Body of POST {realm}/events, built by RealmTransport.toRealmEvent and checked by as2.ParseEvent. Never carries coordinates.",
+      "oneOf": [
+        { "$ref": "#/$defs/ArriveEvent" },
+        { "$ref": "#/$defs/InteractEvent" }
+      ]
+    },
+    "ArriveEvent": {
+      "type": "object",
+      "required": ["type", "place"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "arrive" },
+        "place": { "$ref": "#/$defs/Key" },
+        "name": { "$ref": "#/$defs/DisplayName" }
+      }
+    },
+    "InteractEvent": {
+      "description": "interact is federated; private stays on the realm.",
+      "type": "object",
+      "required": ["type", "object"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "enum": ["interact", "private"] },
+        "object": { "$ref": "#/$defs/Key" },
+        "place": { "$ref": "#/$defs/Key" },
+        "action": { "$ref": "#/$defs/Action" },
+        "name": { "$ref": "#/$defs/DisplayName" },
+        "result": { "$ref": "#/$defs/Result" }
+      }
+    },
+
+    "RealmActivity": {
+      "description": "An AS2 activity a realm publishes: SSE data on /stream (event: activity | private), items of /outbox pages (without @context), and the activity inside /api/recent feed items.",
+      "oneOf": [
+        { "$ref": "#/$defs/ArriveActivity" },
+        { "$ref": "#/$defs/InteractActivity" },
+        { "$ref": "#/$defs/TravelActivity" }
+      ]
+    },
+    "ArriveActivity": {
+      "description": "A visitor reached a public place. Portal arrivals also carry origin and inReplyTo (the Travel they answer).",
+      "type": "object",
+      "required": ["id", "type", "actor", "published", "location", "to"],
+      "additionalProperties": false,
+      "dependentRequired": { "origin": ["inReplyTo"], "inReplyTo": ["origin"] },
+      "properties": {
+        "@context": { "$ref": "#/$defs/Context" },
+        "id": { "$ref": "#/$defs/Uri" },
+        "type": { "const": "Arrive" },
+        "actor": { "$ref": "#/$defs/Actor" },
+        "generator": { "$ref": "#/$defs/Uri" },
+        "published": { "$ref": "#/$defs/DateTime" },
+        "location": { "$ref": "#/$defs/PlaceRef" },
+        "origin": { "$ref": "#/$defs/PlaceRef" },
+        "inReplyTo": { "$ref": "#/$defs/Uri" },
+        "summary": { "type": "string" },
+        "to": { "$ref": "#/$defs/Audience" }
+      }
+    },
+    "InteractActivity": {
+      "description": "Interact, action and result.on are fediweb extension terms (fw:). to is [] for private interactions.",
+      "type": "object",
+      "required": ["id", "type", "actor", "published", "object", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "@context": { "$ref": "#/$defs/Context" },
+        "id": { "$ref": "#/$defs/Uri" },
+        "type": { "const": "Interact" },
+        "actor": { "$ref": "#/$defs/Actor" },
+        "generator": { "$ref": "#/$defs/Uri" },
+        "published": { "$ref": "#/$defs/DateTime" },
+        "object": { "$ref": "#/$defs/ObjectRef" },
+        "location": { "$ref": "#/$defs/PlaceRef" },
+        "action": { "$ref": "#/$defs/Action" },
+        "result": { "$ref": "#/$defs/Result" },
+        "summary": { "type": "string" },
+        "to": { "$ref": "#/$defs/Audience" }
+      }
+    },
+    "TravelActivity": {
+      "description": "A visitor stepped through a portal to a peered realm.",
+      "type": "object",
+      "required": ["id", "type", "actor", "published", "origin", "target", "instrument", "summary", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "@context": { "$ref": "#/$defs/Context" },
+        "id": { "$ref": "#/$defs/Uri" },
+        "type": { "const": "Travel" },
+        "actor": { "$ref": "#/$defs/Person" },
+        "published": { "$ref": "#/$defs/DateTime" },
+        "origin": { "$ref": "#/$defs/PlaceRef" },
+        "target": { "$ref": "#/$defs/PlaceRef" },
+        "instrument": {
+          "type": "object",
+          "required": ["type", "name", "href"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "Link" },
+            "name": { "type": "string" },
+            "href": { "$ref": "#/$defs/Uri" }
+          }
+        },
+        "summary": { "type": "string" },
+        "to": { "$ref": "#/$defs/Audience" }
+      }
+    },
+
+    "OutboxCollection": {
+      "type": "object",
+      "required": ["@context", "id", "type", "totalItems", "first", "last"],
+      "additionalProperties": false,
+      "properties": {
+        "@context": { "$ref": "#/$defs/Context" },
+        "id": { "$ref": "#/$defs/Uri" },
+        "type": { "const": "OrderedCollection" },
+        "totalItems": { "type": "integer", "minimum": 0 },
+        "first": { "$ref": "#/$defs/Uri" },
+        "last": { "$ref": "#/$defs/Uri" }
+      }
+    },
+    "OutboxPage": {
+      "type": "object",
+      "required": ["@context", "id", "type", "partOf", "totalItems", "orderedItems"],
+      "additionalProperties": false,
+      "properties": {
+        "@context": { "$ref": "#/$defs/Context" },
+        "id": { "$ref": "#/$defs/Uri" },
+        "type": { "const": "OrderedCollectionPage" },
+        "partOf": { "$ref": "#/$defs/Uri" },
+        "totalItems": { "type": "integer", "minimum": 0 },
+        "next": { "$ref": "#/$defs/Uri" },
+        "prev": { "$ref": "#/$defs/Uri" },
+        "orderedItems": {
+          "type": "array",
+          "items": {
+            "allOf": [{ "$ref": "#/$defs/RealmActivity" }, { "not": { "required": ["@context"] } }]
+          }
+        }
+      }
+    },
+
+    "FeedItem": {
+      "description": "GET {realm}/api/recent items and data of /api/recent/stream, rendered by <recently-here>.",
+      "type": "object",
+      "required": ["activity", "source", "sourceName"],
+      "additionalProperties": false,
+      "properties": {
+        "activity": { "allOf": [{ "$ref": "#/$defs/RealmActivity" }, { "required": ["summary"] }] },
+        "source": { "enum": ["local", "peer"] },
+        "sourceName": { "type": "string" }
+      }
+    },
+    "RecentResponse": {
+      "type": "object",
+      "required": ["realm", "items"],
+      "additionalProperties": false,
+      "properties": {
+        "realm": { "type": "string" },
+        "items": { "type": "array", "items": { "$ref": "#/$defs/FeedItem" } }
+      }
+    },
+
+    "PresenceResponse": {
+      "description": "GET {realm}/api/presence.",
+      "type": "object",
+      "required": ["realm", "actor", "generatedAt", "visitors"],
+      "additionalProperties": false,
+      "properties": {
+        "realm": { "type": "string" },
+        "actor": { "$ref": "#/$defs/Uri" },
+        "generatedAt": { "$ref": "#/$defs/DateTime" },
+        "connected": {
+          "description": "Sessions seen in the last 5 minutes, per site id, whether their page announced anything or not.",
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "visitors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["visitor", "site", "place", "since", "lastSeen"],
+            "additionalProperties": false,
+            "properties": {
+              "visitor": { "$ref": "#/$defs/Uri" },
+              "site": { "type": "string" },
+              "place": { "$ref": "#/$defs/DirectoryPlace" },
+              "since": { "$ref": "#/$defs/DateTime" },
+              "lastSeen": { "$ref": "#/$defs/DateTime" }
+            }
+          }
+        }
+      }
+    },
+    "MapResponse": {
+      "description": "GET {realm}/api/map.",
+      "type": "object",
+      "required": ["realm", "actor", "outbox", "stream", "presence", "sites", "portals"],
+      "additionalProperties": false,
+      "properties": {
+        "realm": { "type": "string" },
+        "actor": { "$ref": "#/$defs/Uri" },
+        "outbox": { "$ref": "#/$defs/Uri" },
+        "stream": { "$ref": "#/$defs/Uri" },
+        "presence": { "$ref": "#/$defs/Uri" },
+        "sites": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "uri", "name", "places"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string" },
+              "uri": { "$ref": "#/$defs/Uri" },
+              "name": { "type": "string" },
+              "url": { "$ref": "#/$defs/Uri" },
+              "links": {
+                "description": "Named URLs the site publishes about itself (e.g. world: a world.json for map viewers), passed through untouched.",
+                "type": "object",
+                "additionalProperties": { "$ref": "#/$defs/Uri" }
+              },
+              "places": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["id", "site", "key", "name", "arrivals"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": { "$ref": "#/$defs/Uri" },
+                    "site": { "type": "string" },
+                    "key": { "$ref": "#/$defs/Key" },
+                    "name": { "type": "string" },
+                    "arrivals": { "type": "integer", "minimum": 0 },
+                    "lastVisit": { "$ref": "#/$defs/DateTime" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "portals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "from", "targetRealm", "targetPlace"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "from": { "$ref": "#/$defs/Uri" },
+              "targetRealm": { "$ref": "#/$defs/Uri" },
+              "targetPlace": { "$ref": "#/$defs/Uri" },
+              "targetName": { "type": "string" },
+              "targetSite": { "$ref": "#/$defs/Uri" }
+            }
+          }
+        },
+        "peers": {
+          "description": "Realms this one is federated with. base is where the peer's own API lives (its actor URI without /actor).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["actor"],
+            "additionalProperties": false,
+            "properties": {
+              "actor": { "$ref": "#/$defs/Uri" },
+              "base": { "$ref": "#/$defs/Uri" }
+            }
+          }
+        }
+      }
+    },
+
+    "GroupItem": {
+      "description": "An item of a realm group, as browsers see it: GET {realm}/groups/{id}/items, the POST response, the stream's item event.",
+      "type": "object",
+      "required": ["id", "uri", "group", "type", "context", "site", "author", "published"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "uri": { "$ref": "#/$defs/Uri" },
+        "group": { "type": "string" },
+        "type": { "enum": ["Note", "Data"] },
+        "context": { "$ref": "#/$defs/GroupContext" },
+        "content": { "type": "string", "description": "Note: plain text." },
+        "data": { "description": "Data: any JSON but null, opaque to the realm.", "not": { "type": "null" } },
+        "key": { "$ref": "#/$defs/GroupKey" },
+        "site": { "type": "string", "description": "The site whose page wrote it." },
+        "author": {
+          "type": "object",
+          "required": ["actor", "name", "handle"],
+          "additionalProperties": false,
+          "properties": {
+            "actor": { "$ref": "#/$defs/Uri" },
+            "name": { "type": "string" },
+            "handle": { "type": "string" },
+            "avatar": { "$ref": "#/$defs/Uri" },
+            "url": { "$ref": "#/$defs/Uri" }
+          }
+        },
+        "published": { "$ref": "#/$defs/DateTime" },
+        "updated": { "$ref": "#/$defs/DateTime" }
+      }
+    },
+
+    "GroupWrite": {
+      "description": "POST {realm}/groups/{id}/items from a signed-in visitor's page. Data with a key replaces the author's item with that key in that context.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["content"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "Note" },
+            "content": { "type": "string", "minLength": 1 },
+            "context": { "$ref": "#/$defs/GroupContext" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "data"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "Data" },
+            "data": { "not": { "type": "null" } },
+            "context": { "$ref": "#/$defs/GroupContext" },
+            "key": { "$ref": "#/$defs/GroupKey" }
+          }
+        }
+      ]
+    },
+
+    "GroupItemsResponse": {
+      "description": "GET {realm}/groups/{id}/items?context=&limit=&author=, newest change first.",
+      "type": "object",
+      "required": ["group", "context", "total", "items"],
+      "additionalProperties": false,
+      "properties": {
+        "group": { "type": "string" },
+        "context": { "type": "string" },
+        "total": { "type": "integer", "minimum": 0 },
+        "items": { "type": "array", "items": { "$ref": "#/$defs/GroupItem" } }
+      }
+    },
+
+    "GroupContext": {
+      "description": "The site's own: a page, a book, a topic. The realm doesn't interpret it.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._~/:-]{0,80}$"
+    },
+
+    "GroupKey": { "type": "string", "pattern": "^[A-Za-z0-9._~/:-]{1,80}$" },
+
+    "SdkActivity": {
+      "description": "What the SDK emits in the browser (buildActivity, Space 'activity' events) before RealmTransport maps it to a ClientEvent.",
+      "type": "object",
+      "required": ["@context", "type", "id", "published", "actor", "site"],
+      "additionalProperties": false,
+      "properties": {
+        "@context": { "const": "https://www.w3.org/ns/activitystreams" },
+        "type": { "enum": ["Arrive", "Leave", "Interact"] },
+        "id": { "type": "string", "pattern": "^urn:uuid:" },
+        "published": { "$ref": "#/$defs/DateTime" },
+        "actor": {
+          "type": "object",
+          "required": ["id", "type", "anonymous"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "type": "string", "minLength": 1 },
+            "type": { "const": "Person" },
+            "anonymous": { "type": "boolean" }
+          }
+        },
+        "site": {
+          "type": "object",
+          "required": ["id", "name"],
+          "additionalProperties": false,
+          "properties": { "id": { "type": "string" }, "name": { "type": "string" } }
+        },
+        "target": {
+          "type": "object",
+          "required": ["type", "id", "name"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "Place" },
+            "id": { "type": "string", "pattern": "#" },
+            "name": { "type": "string" },
+            "url": { "type": "string" }
+          }
+        },
+        "object": {
+          "type": "object",
+          "required": ["type", "id", "name", "verb"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "Object" },
+            "id": { "type": "string", "pattern": "#" },
+            "name": { "type": "string" },
+            "verb": { "$ref": "#/$defs/Action" }
+          }
+        },
+        "result": { "type": "object" }
+      }
+    },
+
+    "Context": {
+      "anyOf": [
+        { "const": "https://www.w3.org/ns/activitystreams" },
+        {
+          "type": "array",
+          "minItems": 1,
+          "prefixItems": [{ "const": "https://www.w3.org/ns/activitystreams" }],
+          "items": { "type": ["string", "object"] }
+        }
+      ]
+    },
+    "Audience": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/Uri" },
+      "maxItems": 1
+    },
+    "Actor": {
+      "description": "A visitor URI, or an embedded Person: anonymous visitors under their pseudonym (\"Velvet Finch\", anonymous: true), signed-in ones under their fediverse name with handle, url and icon.",
+      "anyOf": [{ "$ref": "#/$defs/Uri" }, { "$ref": "#/$defs/Person" }]
+    },
+    "Person": {
+      "type": "object",
+      "required": ["id", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/Uri" },
+        "type": { "const": "Person" },
+        "name": { "type": "string" },
+        "anonymous": { "type": "boolean" },
+        "handle": { "type": "string", "description": "user@host of a signed-in visitor (fw:handle)" },
+        "url": { "$ref": "#/$defs/Uri" },
+        "icon": {
+          "type": "object",
+          "required": ["type", "url"],
+          "additionalProperties": false,
+          "properties": { "type": { "const": "Image" }, "url": { "$ref": "#/$defs/Uri" } }
+        }
+      }
+    },
+    "PlaceRef": {
+      "type": "object",
+      "required": ["id", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/Uri" },
+        "type": { "const": "Place" },
+        "name": { "type": "string" },
+        "realmName": { "type": "string", "description": "fediweb extension, cosmetic" }
+      }
+    },
+    "ObjectRef": {
+      "type": "object",
+      "required": ["id", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/Uri" },
+        "type": { "const": "Object" },
+        "name": { "type": "string" }
+      }
+    },
+    "DirectoryPlace": {
+      "type": "object",
+      "required": ["id", "site", "key", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/Uri" },
+        "site": { "type": "string" },
+        "key": { "$ref": "#/$defs/Key" },
+        "name": { "type": "string" }
+      }
+    },
+
+    "Key": {
+      "description": "Place or object key as a site names it, e.g. /library.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._~/:-]{1,200}$"
+    },
+    "Result": {
+      "description": "The state an interaction left an object in, so other sites of the realm can follow it (space.watch). Only a toggle's on/off for now; counts stay in the page.",
+      "type": "object",
+      "required": ["on"],
+      "additionalProperties": false,
+      "properties": { "on": { "type": "boolean" } }
+    },
+    "Action": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,39}$" },
+    "DisplayName": { "type": "string", "pattern": "^[^\\x00-\\x1f]{1,120}$" },
+    "Uri": { "type": "string", "pattern": "^https?://[^\\s]+$" },
+    "DateTime": { "type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$" }
+  }
+}

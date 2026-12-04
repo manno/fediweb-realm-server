@@ -1,0 +1,21 @@
+{
+  "baseUrl": "http://localhost:8081",
+  "name": "meadow",
+  "addr": "127.0.0.1:8081",
+  "sites": [{ "id": "meadow-site", "name": "Meadow", "origins": ["http://localhost:8123"] }],
+  "federation": {
+    "dataDir": "data",
+    "peers": ["http://localhost:8082/actor"],
+    "portals": [
+      {
+        "id": "ferry",
+        "name": "Ferry to Harbor",
+        "from": { "site": "meadow-site", "place": "/gate" },
+        "targetRealm": "http://localhost:8082/actor",
+        "targetPlace": "http://localhost:8082/sites/harbor-site/places/%2Fpier",
+        "targetSite": "http://localhost:8124/",
+        "targetName": "Pier"
+      }
+    ]
+  }
+}

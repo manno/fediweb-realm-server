@@ -1,0 +1,21 @@
+{
+  "baseUrl": "http://localhost:8081",
+  "name": "magic",
+  "addr": "127.0.0.1:8081",
+  "sites": [
+    { "id": "lantern-hill", "name": "Lantern Hill", "origins": ["http://localhost:8123"],
+      "url": "http://localhost:8123/fediweb-site-examples/lantern-hill/",
+      "links": { "world": "http://localhost:8123/fediweb-site-examples/lantern-hill/world.json" } },
+    { "id": "driftwood-pier", "name": "Driftwood Pier", "origins": ["http://localhost:8123"],
+      "url": "http://localhost:8123/fediweb-site-examples/driftwood-pier/",
+      "links": { "world": "http://localhost:8123/fediweb-site-examples/driftwood-pier/world.json" } }
+  ],
+  "portals": [
+    { "id": "ferry", "name": "Ferry to Driftwood Pier",
+      "from": { "site": "lantern-hill", "place": "/portal-circle", "name": "Portal circle" },
+      "to": { "site": "driftwood-pier", "place": "/ferry-circle", "name": "Ferry circle" } },
+    { "id": "ferry", "name": "Ferry to Lantern Hill",
+      "from": { "site": "driftwood-pier", "place": "/ferry-circle", "name": "Ferry circle" },
+      "to": { "site": "lantern-hill", "place": "/portal-circle", "name": "Portal circle" } }
+  ]
+}

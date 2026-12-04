@@ -1,0 +1,24 @@
+{
+  "id": "harbor",
+  "name": "Harbor",
+  "username": "harbor",
+  "summary": "A foggy port town with a pier and a lighthouse.",
+  "baseUrl": "http://localhost:4002",
+  "port": 4002,
+  "theme": { "accent": "#2b5d8a", "bg": "#eaf1f8" },
+  "peers": ["http://localhost:4001/actor"],
+  "places": [
+    { "id": "pier", "name": "Pier" },
+    { "id": "lighthouse", "name": "Lighthouse" }
+  ],
+  "portals": [
+    {
+      "id": "ferry-to-meadow",
+      "name": "Ferry to Meadow",
+      "from": "pier",
+      "targetRealm": "http://localhost:4001/actor",
+      "targetPlace": "http://localhost:4001/places/gate",
+      "targetSite": "http://localhost:4001/"
+    }
+  ]
+}
